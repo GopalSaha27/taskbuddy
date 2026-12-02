@@ -114,6 +114,20 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  // Signs in using a Google account.
+  Future<void> signInWithGoogle() async {
+    _setLoading(true);
+    _clearError();
+
+    try {
+      _currentUser = await _authRepository.signInWithGoogle();
+    } catch (e) {
+      _errorMessage = e.toString();
+    } finally {
+      _setLoading(false);
+    }
+  }
+
   // Signs in a user as a guest.
   Future<void> signInAsGuest() async {
     _setLoading(true);

@@ -1,7 +1,9 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../providers/auth_provider.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
 
@@ -10,6 +12,9 @@ class WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Watches authentication loading state.
+    final authProvider = context.watch<AuthProvider>();
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -69,14 +74,17 @@ class WelcomeScreen extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const LoginScreen(),
-                      ),
-                    );
-                  },
+                  onPressed: authProvider.isLoading
+                      ? null
+                      : () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  const LoginScreen(),
+                            ),
+                          );
+                        },
                   child: const Text('Login'),
                 ),
               ),
@@ -87,32 +95,108 @@ class WelcomeScreen extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const RegisterScreen(),
-                      ),
-                    );
-                  },
+                  onPressed: authProvider.isLoading
+                      ? null
+                      : () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  const RegisterScreen(),
+                            ),
+                          );
+                        },
                   child: const Text('Create Account'),
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
 
-              // Guest authentication will be connected later.
-              TextButton(
-                onPressed: () {
-                  // Guest authentication will be connected later.
-                },
-                child: const Text(
-                  'Continue as Guest',
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w600,
+              // Signs in using Google Authentication.
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: authProvider.isLoading
+                      ? null
+                      : () async {
+                          final provider =
+                              context.read<AuthProvider>();
+
+                          await provider.signInWithGoogle();
+
+                          if (!context.mounted) return;
+
+                          // Displays an error if Google login fails.
+                          if (provider.errorMessage != null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Google login failed: '
+                                  '${provider.errorMessage}',
+                                ),
+                                backgroundColor: AppColors.error,
+                              ),
+                            );
+                          }
+
+                          // On success, AuthGate automatically
+                          // displays HomeScreen.
+                        },
+                  icon: const Icon(
+                    Icons.g_mobiledata_rounded,
+                    size: 30,
+                    color: AppColors.primaryText,
                   ),
+                  label: const Text('Continue with Google'),
                 ),
+              ),
+
+              const SizedBox(height: 12),
+
+              // Signs in using Firebase Anonymous Authentication.
+              TextButton(
+                onPressed: authProvider.isLoading
+                    ? null
+                    : () async {
+                        final provider =
+                            context.read<AuthProvider>();
+
+                        await provider.signInAsGuest();
+
+                        if (!context.mounted) return;
+
+                        // Displays an error if guest login fails.
+                        if (provider.errorMessage != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Guest login failed: '
+                                '${provider.errorMessage}',
+                              ),
+                              backgroundColor: AppColors.error,
+                            ),
+                          );
+                        }
+
+                        // On success, AuthGate automatically
+                        // displays HomeScreen.
+                      },
+                child: authProvider.isLoading
+                    ? const SizedBox(
+                        height: 22,
+                        width: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.primary,
+                        ),
+                      )
+                    : const Text(
+                        'Continue as Guest',
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
               ),
 
               const SizedBox(height: 16),

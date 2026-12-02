@@ -12,7 +12,20 @@
           "package_name": "com.gopalsaha.taskbuddy"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "991789022812-u72926pj720crn5epaqqtal0f3q52980.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.gopalsaha.taskbuddy",
+            "certificate_hash": "6d092577c70d5c999f71ebe07d724ef6427b8623"
+          }
+        },
+        {
+          "client_id": "991789022812-4u0uh1n6a0oevcbvrk3cdcb5r6cndi66.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyD0GkrO8maOMj5LHd1RTf2YYPl39VYcnkc"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "991789022812-4u0uh1n6a0oevcbvrk3cdcb5r6cndi66.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

@@ -99,6 +99,10 @@ class _LoginScreenState extends State<LoginScreen> {
         backgroundColor: AppColors.success,
       ),
     );
+
+    // Remove LoginScreen from the navigation stack.
+    // AuthGate will now display HomeScreen.
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   @override

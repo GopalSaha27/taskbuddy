@@ -18,6 +18,9 @@ abstract class AuthRepository {
     required String password,
   });
 
+  // Signs in using a Google account.
+  Future<UserEntity> signInWithGoogle();
+
   // Creates an anonymous guest account.
   Future<UserEntity> signInAsGuest();
 

@@ -1,5 +1,6 @@
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models/user_model.dart';
 
@@ -9,6 +10,10 @@ class AuthRemoteDataSource {
 
   // Constructor with dependency injection.
   AuthRemoteDataSource(this._firebaseAuth);
+
+  // Initializes Google Sign-In only once.
+  static final Future<void> _googleSignInInitialization =
+      GoogleSignIn.instance.initialize();
 
   // Converts Firebase User into our application UserModel.
   UserModel _mapFirebaseUser(User user) {
@@ -72,6 +77,30 @@ class AuthRemoteDataSource {
     );
 
     return _mapFirebaseUser(credential.user!);
+  }
+
+  // Signs in using a Google account.
+  Future<UserModel> signInWithGoogle() async {
+    // Waits for Google Sign-In initialization.
+    await _googleSignInInitialization;
+
+    // Opens Google account selection.
+    final googleUser = await GoogleSignIn.instance.authenticate();
+
+    // Gets Google authentication information.
+    final googleAuth = googleUser.authentication;
+
+    // Creates Firebase credential using Google ID token.
+    final credential = GoogleAuthProvider.credential(
+      idToken: googleAuth.idToken,
+    );
+
+    // Signs in to Firebase using Google credential.
+    final userCredential =
+        await _firebaseAuth.signInWithCredential(credential);
+
+    // Converts Firebase User into our UserModel.
+    return _mapFirebaseUser(userCredential.user!);
   }
 
   // Creates an anonymous guest account.
