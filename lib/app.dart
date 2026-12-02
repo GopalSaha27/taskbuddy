@@ -19,6 +19,12 @@ import 'features/profile/data/datasources/user_remote_datasource.dart';
 import 'features/profile/data/repositories/user_repository_impl.dart';
 import 'features/profile/domain/repositories/user_repository.dart';
 
+// Tasks
+import 'features/tasks/data/datasources/task_remote_datasource.dart';
+import 'features/tasks/data/repositories/task_repository_impl.dart';
+import 'features/tasks/domain/repositories/task_repository.dart';
+import 'features/tasks/presentation/providers/task_provider.dart';
+
 class TaskBuddyApp extends StatelessWidget {
   const TaskBuddyApp({super.key});
 
@@ -67,6 +73,30 @@ class TaskBuddyApp extends StatelessWidget {
           ),
           update: (_, repository, previousProvider) {
             return previousProvider ?? AuthProvider(repository);
+          },
+        ),
+
+        // Task DataSource
+        Provider<TaskRemoteDataSource>(
+          create: (_) => TaskRemoteDataSource(
+            FirebaseFirestore.instance,
+          ),
+        ),
+
+        // Task Repository
+        ProxyProvider<TaskRemoteDataSource, TaskRepository>(
+          update: (_, dataSource, _) {
+            return TaskRepositoryImpl(dataSource);
+          },
+        ),
+
+        // Task Provider
+        ChangeNotifierProxyProvider<TaskRepository, TaskProvider>(
+          create: (context) => TaskProvider(
+            context.read<TaskRepository>(),
+          ),
+          update: (_, repository, previousProvider) {
+            return previousProvider ?? TaskProvider(repository);
           },
         ),
       ],
