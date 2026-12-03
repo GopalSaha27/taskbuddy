@@ -4,6 +4,11 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../categories/domain/entities/category_entity.dart';
+import '../../../categories/presentation/providers/category_provider.dart';
+import '../../../categories/presentation/screens/category_screen.dart';
+import '../../../calendar/presentation/screens/calendar_screen.dart';
+import '../../../statistics/presentation/screens/statistics_screen.dart';
 import '../../../tasks/domain/entities/task_entity.dart';
 import '../../../tasks/presentation/providers/task_provider.dart';
 import '../../../tasks/presentation/screens/add_edit_task_screen.dart';
@@ -18,6 +23,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   String? _loadedUserId;
+  int _selectedIndex = 0;
 
   @override
   void didChangeDependencies() {
@@ -27,12 +33,23 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (user != null && _loadedUserId != user.uid) {
       _loadedUserId = user.uid;
+
       context.read<TaskProvider>().loadTasks(user.uid);
+      context.read<CategoryProvider>().loadCategories(user.uid);
     }
   }
 
   Future<void> _handleLogout() async {
     await context.read<AuthProvider>().signOut();
+  }
+
+  void _openCategoryScreen() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const CategoryScreen(),
+      ),
+    );
   }
 
   Future<void> _openTaskScreen({TaskEntity? task}) async {
@@ -159,8 +176,21 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Convert name into Title Case.
-  // Example: gopal saha -> Gopal Saha
+  CategoryEntity? _findCategory(
+    TaskEntity task,
+    List<CategoryEntity> categories,
+  ) {
+    if (task.categoryId == null) return null;
+
+    for (final category in categories) {
+      if (category.id == task.categoryId) {
+        return category;
+      }
+    }
+
+    return null;
+  }
+
   String _formatName(String? name) {
     if (name == null || name.trim().isEmpty) {
       return 'User';
@@ -178,12 +208,25 @@ class _HomeScreenState extends State<HomeScreen> {
         .join(' ');
   }
 
+  String get _appBarTitle {
+    switch (_selectedIndex) {
+      case 1:
+        return 'Calendar';
+      case 2:
+        return 'Statistics';
+      default:
+        return 'TaskBuddy';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().currentUser;
     final taskProvider = context.watch<TaskProvider>();
+    final categoryProvider = context.watch<CategoryProvider>();
 
     final tasks = taskProvider.tasks;
+    final categories = categoryProvider.categories;
 
     final completedCount =
         tasks.where((task) => task.isCompleted).length;
@@ -195,9 +238,9 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text(
-          'TaskBuddy',
-          style: TextStyle(
+        title: Text(
+          _appBarTitle,
+          style: const TextStyle(
             fontWeight: FontWeight.bold,
             color: AppColors.primaryText,
           ),
@@ -205,6 +248,14 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: AppColors.background,
         elevation: 0,
         actions: [
+          IconButton(
+            onPressed: _openCategoryScreen,
+            icon: const Icon(
+              Icons.category_outlined,
+              color: AppColors.primaryText,
+            ),
+            tooltip: 'Categories',
+          ),
           IconButton(
             onPressed: _handleLogout,
             icon: const Icon(
@@ -215,6 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
+
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openTaskScreen(),
         backgroundColor: AppColors.primary,
@@ -222,87 +274,164 @@ class _HomeScreenState extends State<HomeScreen> {
         icon: const Icon(Icons.add),
         label: const Text('Add Task'),
       ),
+
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: IndexedStack(
+          index: _selectedIndex,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Hello, $displayName!',
-                    style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Let’s make today productive.',
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: AppColors.secondaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _SummaryCard(
-                          title: 'Total Tasks',
-                          count: tasks.length,
-                          icon: Icons.checklist_rounded,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _SummaryCard(
-                          title: 'Pending',
-                          count: pendingCount,
-                          icon: Icons.pending_actions_rounded,
-                          color: AppColors.warning,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _SummaryCard(
-                          title: 'Completed',
-                          count: completedCount,
-                          icon: Icons.task_alt_rounded,
-                          color: AppColors.success,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+            _buildHomeContent(
+              displayName,
+              tasks,
+              pendingCount,
+              completedCount,
+              taskProvider,
+              categories,
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              child: Text(
-                'My Tasks',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primaryText,
-                ),
-              ),
+
+            CalendarScreen(
+              tasks: tasks,
+              categories: categories,
+              isLoading: taskProvider.isLoading,
+              errorMessage: taskProvider.errorMessage,
+              onTaskTap: (task) {
+                _openTaskScreen(task: task);
+              },
+              onTaskToggle: _toggleTask,
+              onTaskDelete: _deleteTask,
             ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: _buildTaskList(taskProvider),
+
+            StatisticsScreen(
+              tasks: tasks,
+              categories: categories,
+              isLoading: taskProvider.isLoading,
+              errorMessage: taskProvider.errorMessage,
             ),
           ],
         ),
       ),
+
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (index) {
+          setState(() {
+            _selectedIndex = index;
+          });
+        },
+        backgroundColor: AppColors.white,
+        indicatorColor: AppColors.primary.withValues(alpha: 0.12),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calendar_month_outlined),
+            selectedIcon: Icon(Icons.calendar_month_rounded),
+            label: 'Calendar',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.analytics_outlined),
+            selectedIcon: Icon(Icons.analytics_rounded),
+            label: 'Statistics',
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildTaskList(TaskProvider provider) {
+  Widget _buildHomeContent(
+    String displayName,
+    List<TaskEntity> tasks,
+    int pendingCount,
+    int completedCount,
+    TaskProvider taskProvider,
+    List<CategoryEntity> categories,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Hello, $displayName!',
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primaryText,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                "Let's make today productive.",
+                style: TextStyle(
+                  fontSize: 15,
+                  color: AppColors.secondaryText,
+                ),
+              ),
+              const SizedBox(height: 22),
+              Row(
+                children: [
+                  Expanded(
+                    child: _SummaryCard(
+                      title: 'Total Tasks',
+                      count: tasks.length,
+                      icon: Icons.checklist_rounded,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _SummaryCard(
+                      title: 'Pending',
+                      count: pendingCount,
+                      icon: Icons.pending_actions_rounded,
+                      color: AppColors.warning,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _SummaryCard(
+                      title: 'Completed',
+                      count: completedCount,
+                      icon: Icons.task_alt_rounded,
+                      color: AppColors.success,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 20),
+          child: Text(
+            'My Tasks',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primaryText,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: _buildTaskList(
+            taskProvider,
+            categories,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTaskList(
+    TaskProvider provider,
+    List<CategoryEntity> categories,
+  ) {
     if (provider.isLoading) {
       return const Center(
         child: CircularProgressIndicator(
@@ -394,8 +523,14 @@ class _HomeScreenState extends State<HomeScreen> {
       itemBuilder: (context, index) {
         final task = provider.tasks[index];
 
+        final category = _findCategory(
+          task,
+          categories,
+        );
+
         return TaskCard(
           task: task,
+          category: category,
           onToggle: (value) {
             _toggleTask(task, value);
           },

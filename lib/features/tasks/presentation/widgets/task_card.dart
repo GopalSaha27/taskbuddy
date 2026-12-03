@@ -2,9 +2,11 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/task_entity.dart';
+import '../../../categories/domain/entities/category_entity.dart';
 
 class TaskCard extends StatelessWidget {
   final TaskEntity task;
+  final CategoryEntity? category;
   final ValueChanged<bool> onToggle;
   final VoidCallback onTap;
   final VoidCallback onDelete;
@@ -12,14 +14,30 @@ class TaskCard extends StatelessWidget {
   const TaskCard({
     super.key,
     required this.task,
+    this.category,
     required this.onToggle,
     required this.onTap,
     required this.onDelete,
   });
 
+  Color _parseCategoryColor(String hexColor) {
+    final value = hexColor.replaceAll('#', '');
+    final colorValue = value.length == 6
+        ? 'FF$value'
+        : value;
+
+    return Color(
+      int.tryParse(colorValue, radix: 16) ?? 0xFF6750A4,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+
+    final categoryColor = category != null
+        ? _parseCategoryColor(category!.color)
+        : null;
 
     return Card(
       margin: const EdgeInsets.symmetric(
@@ -74,6 +92,44 @@ class TaskCard extends StatelessWidget {
                                 : colorScheme.onSurface,
                           ),
                     ),
+
+                    if (category != null) ...[
+                      const SizedBox(height: 7),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: categoryColor!.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: categoryColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              category!.name,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(
+                                    color: categoryColor,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
 
                     if (task.description != null &&
                         task.description!.trim().isNotEmpty) ...[

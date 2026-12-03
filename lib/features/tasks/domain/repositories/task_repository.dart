@@ -1,3 +1,4 @@
+
 import '../entities/task_entity.dart';
 
 abstract class TaskRepository {
@@ -15,6 +16,12 @@ abstract class TaskRepository {
 
   // Update an existing task.
   Future<void> updateTask(String userId, TaskEntity task);
+
+  // Remove category reference from related tasks.
+  Future<void> removeCategoryFromTasks(
+    String userId,
+    String categoryId,
+  );
 
   // Delete a task.
   Future<void> deleteTask(String userId, String taskId);

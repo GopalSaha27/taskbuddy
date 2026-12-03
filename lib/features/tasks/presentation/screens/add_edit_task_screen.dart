@@ -1,7 +1,10 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../categories/presentation/providers/category_provider.dart';
 import '../../domain/entities/task_entity.dart';
 
 class AddEditTaskScreen extends StatefulWidget {
@@ -25,6 +28,8 @@ class _AddEditTaskScreenState
   final _descriptionController = TextEditingController();
 
   DateTime? _dueDate;
+  String? _selectedCategoryId;
+  String? _loadedUserId;
 
   bool get _isEditing => widget.task != null;
 
@@ -37,6 +42,20 @@ class _AddEditTaskScreenState
       _descriptionController.text =
           widget.task!.description ?? '';
       _dueDate = widget.task!.dueDate;
+      _selectedCategoryId = widget.task!.categoryId;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    final userId =
+        context.read<AuthProvider>().currentUser?.uid;
+
+    if (userId != null && _loadedUserId != userId) {
+      _loadedUserId = userId;
+      context.read<CategoryProvider>().loadCategories(userId);
     }
   }
 
@@ -48,7 +67,7 @@ class _AddEditTaskScreenState
       lastDate: DateTime(2100),
     );
 
-    if (selectedDate != null) {
+    if (selectedDate != null && mounted) {
       setState(() {
         _dueDate = selectedDate;
       });
@@ -63,15 +82,13 @@ class _AddEditTaskScreenState
     final task = TaskEntity(
       id: widget.task?.id ?? const Uuid().v4(),
       title: _titleController.text.trim(),
-      description:
-          _descriptionController.text.trim().isEmpty
-              ? null
-              : _descriptionController.text.trim(),
+      description: _descriptionController.text.trim().isEmpty
+          ? null
+          : _descriptionController.text.trim(),
       isCompleted: widget.task?.isCompleted ?? false,
-      createdAt:
-          widget.task?.createdAt ?? DateTime.now(),
+      createdAt: widget.task?.createdAt ?? DateTime.now(),
       dueDate: _dueDate,
-      categoryId: widget.task?.categoryId,
+      categoryId: _selectedCategoryId,
       groupId: widget.task?.groupId,
     );
 
@@ -87,6 +104,18 @@ class _AddEditTaskScreenState
 
   @override
   Widget build(BuildContext context) {
+    final categoryProvider =
+        context.watch<CategoryProvider>();
+
+    final categories = categoryProvider.categories;
+
+    // Prevents DropdownButton from receiving an invalid value.
+    final validCategoryId = categories.any(
+      (category) => category.id == _selectedCategoryId,
+    )
+        ? _selectedCategoryId
+        : null;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -101,6 +130,7 @@ class _AddEditTaskScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Task Title
                 Text(
                   'Task Title',
                   style: Theme.of(context).textTheme.titleMedium,
@@ -108,7 +138,8 @@ class _AddEditTaskScreenState
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _titleController,
-                  textCapitalization: TextCapitalization.sentences,
+                  textCapitalization:
+                      TextCapitalization.sentences,
                   decoration: const InputDecoration(
                     hintText: 'What needs to be done?',
                     border: OutlineInputBorder(),
@@ -123,6 +154,7 @@ class _AddEditTaskScreenState
 
                 const SizedBox(height: 24),
 
+                // Description
                 Text(
                   'Description',
                   style: Theme.of(context).textTheme.titleMedium,
@@ -130,7 +162,8 @@ class _AddEditTaskScreenState
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _descriptionController,
-                  textCapitalization: TextCapitalization.sentences,
+                  textCapitalization:
+                      TextCapitalization.sentences,
                   maxLines: 4,
                   decoration: const InputDecoration(
                     hintText: 'Add some details (optional)',
@@ -141,6 +174,86 @@ class _AddEditTaskScreenState
 
                 const SizedBox(height: 24),
 
+                // Category
+                Text(
+                  'Category',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+
+                DropdownButtonFormField<String?>(
+                  initialValue: validCategoryId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.category_outlined),
+                  ),
+                  hint: const Text('Select a category'),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('No Category'),
+                    ),
+                    ...categories.map((category) {
+                      return DropdownMenuItem<String?>(
+                        value: category.id,
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 12,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: _parseCategoryColor(
+                                  category.color,
+                                ),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                category.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                  onChanged: (value) {
+                    setState(() {
+                      _selectedCategoryId = value;
+                    });
+                  },
+                ),
+
+                if (categoryProvider.isLoading &&
+                    categories.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Loading categories...',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  ),
+
+                if (!categoryProvider.isLoading &&
+                    categories.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      'No categories available. You can create one from the Categories screen.',
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+
+                const SizedBox(height: 24),
+
+                // Due Date
                 Text(
                   'Due Date',
                   style: Theme.of(context).textTheme.titleMedium,
@@ -148,7 +261,9 @@ class _AddEditTaskScreenState
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: _selectDueDate,
-                  icon: const Icon(Icons.calendar_today_outlined),
+                  icon: const Icon(
+                    Icons.calendar_today_outlined,
+                  ),
                   label: Text(
                     _dueDate == null
                         ? 'Select due date'
@@ -169,6 +284,7 @@ class _AddEditTaskScreenState
 
                 const SizedBox(height: 36),
 
+                // Save Task
                 SizedBox(
                   width: double.infinity,
                   height: 52,
@@ -185,5 +301,14 @@ class _AddEditTaskScreenState
         ),
       ),
     );
+  }
+
+  Color _parseCategoryColor(String value) {
+    try {
+      final hex = value.replaceFirst('#', '');
+      return Color(int.parse('FF$hex', radix: 16));
+    } catch (_) {
+      return const Color(0xFF7C4DFF);
+    }
   }
 }

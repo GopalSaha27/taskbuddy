@@ -55,6 +55,17 @@ class TaskRepositoryImpl implements TaskRepository {
   }
 
   @override
+  Future<void> removeCategoryFromTasks(
+    String userId,
+    String categoryId,
+  ) async {
+    await _remoteDataSource.removeCategoryFromTasks(
+      userId,
+      categoryId,
+    );
+  }
+
+  @override
   Future<void> deleteTask(String userId, String taskId) async {
     await _remoteDataSource.deleteTask(userId, taskId);
   }

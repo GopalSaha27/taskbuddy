@@ -25,6 +25,12 @@ import 'features/tasks/data/repositories/task_repository_impl.dart';
 import 'features/tasks/domain/repositories/task_repository.dart';
 import 'features/tasks/presentation/providers/task_provider.dart';
 
+// Categories
+import 'features/categories/data/datasources/category_remote_datasource.dart';
+import 'features/categories/data/repositories/category_repository_impl.dart';
+import 'features/categories/domain/repositories/category_repository.dart';
+import 'features/categories/presentation/providers/category_provider.dart';
+
 class TaskBuddyApp extends StatelessWidget {
   const TaskBuddyApp({super.key});
 
@@ -97,6 +103,38 @@ class TaskBuddyApp extends StatelessWidget {
           ),
           update: (_, repository, previousProvider) {
             return previousProvider ?? TaskProvider(repository);
+          },
+        ),
+
+        // Category DataSource
+        Provider<CategoryRemoteDataSource>(
+          create: (_) => CategoryRemoteDataSource(
+            FirebaseFirestore.instance,
+          ),
+        ),
+
+        // Category Repository
+        ProxyProvider<CategoryRemoteDataSource, CategoryRepository>(
+          update: (_, dataSource, _) {
+            return CategoryRepositoryImpl(dataSource);
+          },
+        ),
+
+        // Category Provider
+        ChangeNotifierProxyProvider2<
+            CategoryRepository,
+            TaskRepository,
+            CategoryProvider>(
+          create: (context) => CategoryProvider(
+            context.read<CategoryRepository>(),
+            context.read<TaskRepository>(),
+          ),
+          update: (_, categoryRepository, taskRepository, previousProvider) {
+            return previousProvider ??
+                CategoryProvider(
+                  categoryRepository,
+                  taskRepository,
+                );
           },
         ),
       ],

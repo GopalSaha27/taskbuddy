@@ -72,6 +72,36 @@ class TaskRemoteDataSource {
         .update(task.toFirestore());
   }
 
+  // Remove category reference from related tasks.
+  Future<void> removeCategoryFromTasks(
+    String userId,
+    String categoryId,
+  ) async {
+    final tasksSnapshot = await _tasksCollection(userId)
+        .where('categoryId', isEqualTo: categoryId)
+        .get();
+
+    const batchLimit = 450;
+
+    for (var i = 0;
+        i < tasksSnapshot.docs.length;
+        i += batchLimit) {
+      final batch = _firestore.batch();
+
+      final end = (i + batchLimit < tasksSnapshot.docs.length)
+          ? i + batchLimit
+          : tasksSnapshot.docs.length;
+
+      for (final taskDoc in tasksSnapshot.docs.sublist(i, end)) {
+        batch.update(taskDoc.reference, {
+          'categoryId': null,
+        });
+      }
+
+      await batch.commit();
+    }
+  }
+
   // Delete a task.
   Future<void> deleteTask(
     String userId,
